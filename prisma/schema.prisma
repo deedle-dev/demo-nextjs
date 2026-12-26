@@ -1,0 +1,97 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String?
+  passwordHash String
+  resetToken   String?   @unique
+  role         String    @default("member")
+  posts        Post[]
+  comments     Comment[]
+  memberships  Membership[]
+  purchases    Purchase[]
+  createdAt    DateTime  @default(now())
+}
+
+model Post {
+  id        String    @id @default(cuid())
+  title     String
+  body      String
+  published Boolean   @default(false)
+  price     Decimal   @default(0)
+  views     Int       @default(0)
+  links     Json      @default("[]")
+  author    User      @relation(fields: [authorId], references: [id])
+  authorId  String
+  comments  Comment[]
+  tags      Tag[]
+  purchases Purchase[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  text      String
+  post      Post     @relation(fields: [postId], references: [id])
+  postId    String
+  author    User     @relation(fields: [authorId], references: [id])
+  authorId  String
+  // The comment this one replies to.
+  parentId  String?
+  createdAt DateTime @default(now())
+
+  @@index([postId])
+  @@index([authorId])
+}
+
+model Tag {
+  id    String @id @default(cuid())
+  name  String @unique
+  posts Post[]
+}
+
+// A reader's paid membership.
+model Membership {
+  id        String   @id @default(cuid())
+  fee       Float
+  member    User     @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  memberId  String
+  startedAt DateTime @default(now())
+  updatedAt DateTime @default(now())
+  renewedAt DateTime @default(now()) @updatedAt
+
+  @@index([memberId])
+}
+
+// A note a reader sends the editors from the contact form.
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  body      String
+  createdAt DateTime @default(now())
+}
+
+// A post for sale that a reader bought.
+model Purchase {
+  // Each purchase takes the next number.
+  id        Int      @id @default(autoincrement())
+  buyer     User     @relation(fields: [buyerId], references: [id])
+  buyerId   String
+  post      Post     @relation(fields: [postId], references: [id])
+  postId    String
+  paid      Decimal
+  // The key in the receipt's link.
+  receipt   String   @unique
+  createdAt DateTime @default(now())
+
+  @@index([buyerId])
+}
